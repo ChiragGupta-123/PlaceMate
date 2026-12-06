@@ -145,21 +145,20 @@ class GeminiLLM:
             else self._settings.llm_max_output_tokens
         )
 
-        config_kwargs: dict[str, Any] = {
-            "system_instruction": request.system_prompt,
-            "temperature": request.temperature,
-            "max_output_tokens": max_tokens,
-            "response_mime_type": "application/json",
-            "http_options": genai_types.HttpOptions(
-                timeout=_to_timeout_ms(timeout_s),
-            ),
-        }
-        if request.response_schema is not None:
-            config_kwargs["response_json_schema"] = dict(request.response_schema)
-
-        config = genai_types.GenerateContentConfig(**config_kwargs)
-
         try:
+            config_kwargs: dict[str, Any] = {
+                "system_instruction": request.system_prompt,
+                "temperature": request.temperature,
+                "max_output_tokens": max_tokens,
+                "response_mime_type": "application/json",
+                "http_options": genai_types.HttpOptions(
+                    timeout=_to_timeout_ms(timeout_s),
+                ),
+            }
+            if request.response_schema is not None:
+                config_kwargs["response_json_schema"] = dict(request.response_schema)
+
+            config = genai_types.GenerateContentConfig(**config_kwargs)
             raw_resp = self._client.models.generate_content(
                 model=self.model,
                 contents=request.user_prompt,
@@ -179,6 +178,14 @@ class GeminiLLM:
             raise mapped from None
         except genai_errors.APIError as exc:
             mapped = self._map_api_error(exc, genai_errors)
+            self._log_error(mapped, t0)
+            raise mapped from None
+        except (ValueError, TypeError) as exc:
+            mapped = LLMConfigurationError(
+                self._scrub(
+                    f"Gemini invalid request configuration ({type(exc).__name__})"
+                )
+            )
             self._log_error(mapped, t0)
             raise mapped from None
         except Exception as exc:
@@ -264,6 +271,8 @@ class GeminiLLM:
         code = getattr(exc, "code", None)
         status = _enum_name(getattr(exc, "status", None))
 
+        if code == 408 or status == "DEADLINE_EXCEEDED":
+            return LLMTimeout("Gemini request timed out (HTTP 408)")
         if code == 429 or status == "RESOURCE_EXHAUSTED":
             return LLMQuotaExceeded("Gemini rate limit or quota exceeded (HTTP 429)")
         if code in (401, 403) or status in ("UNAUTHENTICATED", "PERMISSION_DENIED"):
@@ -276,7 +285,14 @@ class GeminiLLM:
             exc, genai_errors.ServerError
         ):
             return LLMUnavailable(f"Gemini service unavailable (HTTP {code})")
-        return LLMBadOutput(f"Gemini rejected request (HTTP {code})")
+        if (isinstance(code, int) and 400 <= code < 500) or isinstance(
+            exc, genai_errors.ClientError
+        ):
+            return LLMConfigurationError(
+                f"Gemini rejected the request (HTTP {code}); "
+                "check LLM_MODEL, the key and the response schema"
+            )
+        return LLMUnavailable(f"Gemini service error (HTTP {code})")
 
     def _log_error(self, exc: LLMError, t0: float) -> None:
         latency_ms = round((self._monotonic() - t0) * 1000, 1)

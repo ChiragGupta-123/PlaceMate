@@ -284,6 +284,37 @@ def test_404_maps_to_auth_error_with_check_model_hint() -> None:
         llm.generate_structured(_request())
 
 
+def test_408_maps_to_timeout() -> None:
+    exc = genai_errors.ClientError(
+        408,
+        {"error": {"code": 408, "message": "Request timeout", "status": "DEADLINE_EXCEEDED"}},
+    )
+    llm = GeminiLLM(settings=_settings(), client=_FakeClient(exc))
+    with pytest.raises(LLMTimeout):
+        llm.generate_structured(_request())
+
+
+@pytest.mark.parametrize("code", [400, 422])
+def test_other_4xx_maps_to_configuration_error(code: int) -> None:
+    exc = genai_errors.ClientError(
+        code,
+        {"error": {"code": code, "message": "Invalid schema", "status": "INVALID_ARGUMENT"}},
+    )
+    llm = GeminiLLM(settings=_settings(), client=_FakeClient(exc))
+    with pytest.raises(
+        LLMConfigurationError,
+        match=f"Gemini rejected the request \\(HTTP {code}\\); check LLM_MODEL, the key and the response schema",
+    ):
+        llm.generate_structured(_request())
+
+
+def test_config_validation_error_maps_to_llm_error() -> None:
+    llm = GeminiLLM(settings=_settings(), client=_FakeClient(_sdk_response("{}")))
+    bad_req = _request(temperature="not-a-number")  # type: ignore[arg-type]
+    with pytest.raises(LLMError):
+        llm.generate_structured(bad_req)
+
+
 def test_503_maps_to_unavailable() -> None:
     exc = genai_errors.ServerError(
         503,
