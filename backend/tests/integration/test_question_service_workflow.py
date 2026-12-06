@@ -37,6 +37,7 @@ TEXT_ANSWER = "Here is my reasoning, step by step."
 
 def _settings() -> Settings:
     return Settings(
+        _env_file=None,
         question_source="llm",
         llm_provider="fake",
         sandbox_provider="fake",

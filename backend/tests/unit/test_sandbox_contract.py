@@ -47,6 +47,7 @@ MakeJudge0 = Callable[..., Tuple[Judge0Sandbox, List[float]]]
 
 def _settings(**overrides: object) -> Settings:
     values: dict[str, object] = {
+        "_env_file": None,
         "sandbox_provider": "judge0",
         "judge0_rapidapi_key": SecretStr(API_KEY),
         "judge0_base_url": BASE_URL,
@@ -257,7 +258,7 @@ def test_factory_returns_fake_sandbox_for_fake_provider() -> None:
 def test_settings_reject_judge0_without_key() -> None:
     """Fail-fast validator: judge0 cannot be configured without a key."""
     with pytest.raises(ValidationError) as excinfo:
-        Settings(sandbox_provider="judge0", judge0_rapidapi_key=None)
+        Settings(_env_file=None, sandbox_provider="judge0", judge0_rapidapi_key=None)
 
     assert "JUDGE0_RAPIDAPI_KEY" in str(excinfo.value)
 

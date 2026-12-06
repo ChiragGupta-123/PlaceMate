@@ -3,10 +3,28 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from app.graph.state import make_initial_state
 from app.graph.workflow import build_interview_graph
+
+
+@pytest.fixture(autouse=True)
+def _isolate_provider_env(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+) -> None:
+    """Keep the developer's shell env from leaking into offline tests."""
+    if request.node.get_closest_marker("live") is not None:
+        return
+    for key in list(os.environ):
+        if key.startswith(("LLM_", "JUDGE0_")) or key in (
+            "QUESTION_SOURCE",
+            "SANDBOX_PROVIDER",
+        ):
+            monkeypatch.delenv(key, raising=False)
 
 
 @pytest.fixture

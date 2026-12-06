@@ -54,6 +54,7 @@ LLM_SDK_ROOTS = (
     "litellm",
     "ollama",
     "google.generativeai",
+    "google.genai",
     "vertexai",
     "langchain_openai",
     "langchain_anthropic",
@@ -272,7 +273,18 @@ def test_only_llm_adapters_import_an_llm_sdk() -> None:
     offenders: dict[str, List[str]] = {}
     for path in _app_files():
         rel = _rel(path)
-        modules = _imported_modules(path, _parse(path))
+        tree = _parse(path)
+        modules = _imported_modules(path, tree)
+        # Also catch ``from google import genai`` (which has node.module == "google").
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.level == 0
+                and node.module == "google"
+            ):
+                for alias in node.names:
+                    if alias.name != "*":
+                        modules.add(f"google.{alias.name}")
         sdks = sorted(m for m in modules if _is_llm_sdk(m))
         if sdks and not _is_llm_adapter(rel):
             offenders[rel] = sdks
@@ -281,12 +293,34 @@ def test_only_llm_adapters_import_an_llm_sdk() -> None:
         f"LLM SDKs imported outside tools/llm_<provider>.py: {offenders}"
     )
 
+    gemini_path = APP_DIR / "tools" / "llm_gemini.py"
+    gemini_tree = _parse(gemini_path)
+    gemini_modules = _imported_modules(gemini_path, gemini_tree)
+    assert any(_is_module(m, "google.genai") for m in gemini_modules), (
+        "llm_gemini.py no longer imports google.genai — boundary test would be vacuous"
+    )
+    top_level_imports: Set[str] = set()
+    for node in gemini_tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top_level_imports.add(alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            top_level_imports.add(node.module)
+            for alias in node.names:
+                if alias.name != "*":
+                    top_level_imports.add(f"{node.module}.{alias.name}")
+    assert not any(
+        _is_llm_sdk(m) or _is_module(m, "httpx") for m in top_level_imports
+    ), f"llm_gemini.py must import SDK/httpx lazily, found at top level: {top_level_imports}"
+
 
 def test_llm_sdk_classifier_recognises_known_and_rejects_app_modules() -> None:
     assert _is_llm_sdk("openai")
     assert _is_llm_sdk("openai.resources.chat")
     assert _is_llm_sdk("anthropic")
     assert _is_llm_sdk("google.generativeai")
+    assert _is_llm_sdk("google.genai")
+    assert _is_llm_sdk("google.genai.types")
     assert _is_llm_sdk("langchain_openai")
     assert not _is_llm_sdk("httpx")
     assert not _is_llm_sdk("app.tools.llm_client")
@@ -295,6 +329,7 @@ def test_llm_sdk_classifier_recognises_known_and_rejects_app_modules() -> None:
 
 def test_llm_adapter_path_classifier() -> None:
     assert _is_llm_adapter("tools/llm_openai.py")
+    assert _is_llm_adapter("tools/llm_gemini.py")
     assert not _is_llm_adapter("tools/llm_client.py")
     assert not _is_llm_adapter("tools/fake_llm.py")
     assert not _is_llm_adapter("tools/judge0.py")

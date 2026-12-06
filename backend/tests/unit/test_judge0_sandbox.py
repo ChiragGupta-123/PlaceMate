@@ -51,6 +51,7 @@ MakeSandbox = Callable[..., "_Harness"]
 def _settings(**overrides: object) -> Settings:
     """Judge0 settings with a fake key and tiny poll intervals."""
     values: dict[str, object] = {
+        "_env_file": None,
         "sandbox_provider": "judge0",
         "judge0_rapidapi_key": SecretStr(API_KEY),
         "judge0_base_url": BASE_URL,

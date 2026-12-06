@@ -28,7 +28,7 @@ from app.tools.code_sandbox import (
 
 def _settings(**overrides) -> Settings:
     """Return a Settings object with sandbox_provider=fake (no key needed)."""
-    return Settings(sandbox_provider="fake", **overrides)
+    return Settings(_env_file=None, sandbox_provider="fake", **overrides)
 
 
 def _simple_problem() -> ProblemSpec:

@@ -42,16 +42,42 @@ def get_sandbox_provider(settings: Any) -> SandboxInterface:
 def get_llm_provider(settings: Any) -> LLMInterface:
     """Factory: return the LLM provider based on settings.
 
-    - ``"fake"`` → ``FakeLLM`` (offline, no deps)
+    - ``"fake"``   → ``FakeLLM`` (offline, when ``question_source != "llm"``)
+    - ``"gemini"`` → ``GeminiLLM`` (lazy import of google-genai)
 
-    No real adapter exists yet (Step 4.4).  Any other provider raises a
-    clear ``LLMConfigurationError`` naming the provider and nothing else.
+    Fails fast with ``LLMConfigurationError`` if ``question_source == "llm"``
+    with ``llm_provider == "fake"``, if key/model are missing for a real
+    provider, or if an unknown provider is configured.
     """
-    if settings.llm_provider == "fake":
+    provider = getattr(settings, "llm_provider", "fake")
+    question_source = getattr(settings, "question_source", "mock")
+
+    if question_source == "llm" and provider == "fake":
+        raise LLMConfigurationError(
+            "QUESTION_SOURCE=llm requires a real LLM_PROVIDER (got 'fake')."
+        )
+
+    if provider == "fake":
         from app.tools.fake_llm import FakeLLM
         return FakeLLM()
 
+    if provider == "gemini":
+        key = getattr(settings, "llm_api_key", None)
+        secret = key.get_secret_value().strip() if key is not None else ""
+        if not secret:
+            raise LLMConfigurationError(
+                "LLM_API_KEY must be set when LLM_PROVIDER=gemini."
+            )
+        model = (getattr(settings, "llm_model", "") or "").strip()
+        if not model or model == "fake-model":
+            raise LLMConfigurationError(
+                "LLM_MODEL must be set when LLM_PROVIDER=gemini."
+            )
+        # Lazy import so google-genai is only loaded when needed
+        from app.tools.llm_gemini import GeminiLLM
+        return GeminiLLM(settings=settings)
+
     raise LLMConfigurationError(
-        f"LLM provider '{settings.llm_provider}' is not implemented yet. "
-        "Only 'fake' is available; a real adapter lands in Step 4.4."
+        f"LLM provider '{provider}' is not implemented yet. "
+        "Available providers: 'fake', 'gemini'."
     )

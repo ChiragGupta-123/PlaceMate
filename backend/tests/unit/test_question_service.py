@@ -64,6 +64,7 @@ CODING_FALLBACK = FallbackQuestion(
 
 def _settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
+        "_env_file": None,
         "question_source": "mock",
         "llm_provider": "fake",
         "sandbox_provider": "fake",
@@ -445,6 +446,7 @@ def test_llm_source_with_invalid_provider_configuration_fails_fast(
 
     question_service_module.reset_question_service()
     settings = Settings(
+        _env_file=None,
         question_source="llm",
         llm_provider="not-a-real-provider",
         llm_api_key="dummy-test-key",

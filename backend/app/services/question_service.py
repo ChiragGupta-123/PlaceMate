@@ -52,6 +52,7 @@ from app.services import problem_bank as _default_problem_bank
 from app.services.interviewer_prompts import (
     CandidateTurn,
     PromptBuildError,
+    QuestionDraft,
     QuestionOutputError,
     build_interviewer_prompts,
     parse_question_draft,
@@ -321,6 +322,7 @@ class QuestionService:
         return LLMRequest(
             system_prompt=bundle.system,
             user_prompt=bundle.user,
+            response_schema=QuestionDraft.model_json_schema(),
             max_output_tokens=self._settings.llm_max_output_tokens,
             timeout_s=self._settings.llm_read_timeout_s,
             tags={

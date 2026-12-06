@@ -16,3 +16,6 @@ httpx>=0.27.0
 
 # Settings from environment variables / .env files
 pydantic-settings>=2.0.0
+
+# Google Gemini SDK (used by llm_gemini adapter)
+google-genai>=1.0.0

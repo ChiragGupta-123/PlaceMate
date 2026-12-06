@@ -56,7 +56,7 @@ TEXT_ANSWER = "Here is my reasoning, step by step."
 # ── Execution-service fixture (offline sandbox only) ─────────────────
 
 def _settings() -> Settings:
-    return Settings(sandbox_provider="fake")
+    return Settings(_env_file=None, sandbox_provider="fake")
 
 
 @pytest.fixture(autouse=True)
