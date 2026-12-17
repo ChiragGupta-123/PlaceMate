@@ -11,7 +11,15 @@ from typing import Any
 
 import pytest
 
+from app.core.config import Settings
 from app.graph.nodes.debater import debater_node
+from app.services import problem_bank
+from app.services.debater_service import (
+    DebaterService,
+    reset_debater_service,
+    set_debater_service,
+)
+from app.tools.fake_llm import FakeLLM
 
 EVALUATED_FAILURES = [
     "failed",
@@ -96,3 +104,33 @@ def test_legacy_pass_partial_status_is_not_treated_as_probe() -> None:
     delta = debater_node(_state("partial"))
 
     assert delta.get("optimization_probe_done") is not True
+
+
+def test_llm_mode_uses_debater_service_and_keeps_d3_deterministic() -> None:
+    fake = FakeLLM(
+        responses=[
+            {
+                "challenge": "What is the worst-case time complexity of dict lookup?",
+                "complexity_analysis": "O(n) average with hash table.",
+                "detected_time_complexity": "O(n)",
+                "detected_space_complexity": "O(n)",
+            }
+        ]
+    )
+    set_debater_service(
+        DebaterService(
+            llm=fake,
+            settings=Settings(_env_file=None, question_source="llm", llm_provider="fake"),
+            problem_bank=problem_bank,
+        )
+    )
+    try:
+        delta = debater_node(_state("passed", current_problem_id="two_sum", llm_calls=3))
+        assert delta["current_question"] == "What is the worst-case time complexity of dict lookup?"
+        assert delta["complexity_analysis"] == "O(n) average with hash table."
+        assert delta["optimization_probe_done"] is True
+        assert delta["llm_calls"] == 4
+        assert delta["follow_up_count"] == 3
+        assert delta["is_follow_up_pass_through"] is True
+    finally:
+        reset_debater_service()

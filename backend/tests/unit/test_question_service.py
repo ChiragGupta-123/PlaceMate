@@ -460,3 +460,52 @@ def test_llm_source_with_invalid_provider_configuration_fails_fast(
             question_service_module.get_question_service()
     finally:
         question_service_module.reset_question_service()
+
+
+def test_get_question_service_wires_gemini_when_llm_source_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import question_service as question_service_module
+    from app.tools.llm_gemini import GeminiLLM
+
+    question_service_module.reset_question_service()
+    settings = Settings(
+        _env_file=None,
+        question_source="llm",
+        llm_provider="gemini",
+        llm_model="gemini-2.5-flash",
+        llm_api_key="dummy-test-key",
+        sandbox_provider="fake",
+    )
+    monkeypatch.setattr(
+        question_service_module, "get_settings", lambda: settings
+    )
+    try:
+        svc = question_service_module.get_question_service()
+        assert isinstance(svc._llm, GeminiLLM)
+        assert svc._use_llm is True
+    finally:
+        question_service_module.reset_question_service()
+
+
+def test_get_question_service_mock_source_keeps_llm_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import question_service as question_service_module
+
+    question_service_module.reset_question_service()
+    settings = Settings(
+        _env_file=None,
+        question_source="mock",
+        llm_provider="fake",
+        sandbox_provider="fake",
+    )
+    monkeypatch.setattr(
+        question_service_module, "get_settings", lambda: settings
+    )
+    try:
+        svc = question_service_module.get_question_service()
+        assert svc._llm is None
+        assert svc._use_llm is False
+    finally:
+        question_service_module.reset_question_service()

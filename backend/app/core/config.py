@@ -55,6 +55,17 @@ class Settings(BaseSettings):
     # "llm" builds the provider at startup and fails fast if it is invalid.
     question_source: str = "mock"
 
+    # ── RAG knowledge retrieval (Phase 5) ───────────────────────────
+    rag_enabled: bool = False
+    rag_top_k: int = 3
+    rag_knowledge_dir: str = "data/knowledge"
+    rag_db_path: str = "data/rag_index.sqlite"
+
+    # ── FastAPI & Database (Phase 8) ────────────────────────────────
+    database_url: str = "sqlite:///data/placemate.db"
+    checkpointer_backend: str = "sqlite"
+    cors_origins: list[str] = ["http://localhost:3000"]
+
     # ── HTTP timeouts ───────────────────────────────────────────────
     connect_timeout_s: float = 5.0
     read_timeout_s: float = 15.0

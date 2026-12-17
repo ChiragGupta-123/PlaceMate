@@ -1,10 +1,10 @@
 # PlaceMate agent rules
 
-STATUS: Phases 1-2 done. Phase 3 is offline-complete (steps 3.1-3.6, 175 tests). Step 3.7 (live Judge0 probe) is PENDING: no payment method yet, so FakeSandbox only. Do NOT write or run anything that needs a real Judge0 key. Now in Phase 4 (real Interviewer LLM). Phases 5-12 are not started: never start a later phase.
+STATUS: Phases 1-2 done. Phase 3 is offline-complete (steps 3.1-3.6, 175 tests). Step 3.7 (live Judge0 probe) is PENDING: no payment method yet, so FakeSandbox only. Do NOT write or run anything that needs a real Judge0 key. Phase 4 (real Interviewer LLM, steps 4.1-4.5) is DONE (live smoke test verified; question_source defaults to "mock"). Phase 5 (RAG: offline SQLiteVectorStore + LocalEmbeddings + RagRetriever + QuestionService wiring, rag_enabled defaults to False) is DONE. Phase 6 (Debater LLM, steps 6.1-6.2: debater_prompts + DebaterService + debater_node wiring) is DONE. Phase 7 (Assessor + Scorecard LLM, steps 7.1-7.3: report schema + scoring_service + report_service + assessor_prompts + AssessorService + assessor_node wiring) is DONE. Phase 8 (FastAPI & DB models, steps 8.1-8.3: SQLAlchemy models + API schemas + InterviewService + v1 REST endpoints) is DONE. Phase 9 (Streaming: SSE endpoints `/stream/respond` & `/stream/code` via LangGraph `updates`) is DONE. Phases 10-12 are not started: next is Phase 10 (Frontend — Next.js) — never start a later phase until user says "next".
 
 
 
-Project: LangGraph mock technical-interview simulator (Python, FastAPI later). Backend is in backend/. 12-phase roadmap; we are in Phase 4 (Interviewer LLM). Never start a later phase.
+Project: LangGraph mock technical-interview simulator (Python, FastAPI later). Backend is in backend/. 12-phase roadmap; Phase 9 is done and Phase 10 (Frontend) is next. Never start a later phase until I say "next".
 
 HARD RULES
 - Never read, print, log or commit .env or any API key. Credentials come from environment variables only (SecretStr in settings).ss

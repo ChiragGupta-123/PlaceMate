@@ -22,3 +22,10 @@ htmlcov/
 # Logs and transient files
 *.log
 .last_thread_id
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+.env*.local

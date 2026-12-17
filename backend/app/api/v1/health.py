@@ -1,0 +1,14 @@
+# filepath: backend/app/api/v1/health.py
+"""Health-check endpoint."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+router = APIRouter(tags=["health"])
+
+
+@router.get("/health")
+def health_check() -> dict[str, str]:
+    """Liveness check for the API server."""
+    return {"status": "ok"}

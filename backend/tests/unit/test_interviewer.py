@@ -5,7 +5,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.core.config import Settings
+from app.graph.mocks.mock_questions import MOCK_QUESTIONS
 from app.graph.nodes.interviewer import interviewer_node
+from app.services import problem_bank
+from app.services.question_service import (
+    QuestionService,
+    reset_question_service,
+    set_question_service,
+)
+from app.tools.fake_llm import FakeLLM
 
 
 def _coding_state(**overrides: Any) -> dict[str, Any]:
@@ -55,3 +64,51 @@ def test_assessment_phase_asks_nothing() -> None:
 
     assert delta["current_question"] == ""
     assert delta["interview_phase"] == "assessment"
+
+
+def test_default_mock_mode_uses_mock_questions_and_zero_llm_calls() -> None:
+    reset_question_service()
+    set_question_service(
+        QuestionService(
+            llm=None,
+            settings=Settings(_env_file=None, question_source="mock", llm_provider="fake"),
+            problem_bank=problem_bank,
+        )
+    )
+    try:
+        delta = interviewer_node(_coding_state())
+        assert delta["current_question"] == MOCK_QUESTIONS["coding"][0]["question"]
+        assert delta["current_problem_id"] == "two_sum"
+        assert delta["llm_calls"] == 0
+    finally:
+        reset_question_service()
+
+
+def test_llm_mode_routes_through_question_service_and_records_state() -> None:
+    fake = FakeLLM(
+        responses=[
+            {
+                "question": "Check whether parentheses are balanced.",
+                "question_type": "coding",
+                "topic": "stacks",
+                "difficulty": "medium",
+                "problem_id": "valid_parentheses",
+            }
+        ]
+    )
+    set_question_service(
+        QuestionService(
+            llm=fake,
+            settings=Settings(_env_file=None, question_source="llm", llm_provider="fake"),
+            problem_bank=problem_bank,
+        )
+    )
+    try:
+        delta = interviewer_node(_coding_state())
+        assert delta["current_question"] == "Check whether parentheses are balanced."
+        assert delta["current_problem_id"] == "valid_parentheses"
+        assert delta["llm_calls"] == 1
+        assert "stacks" in delta["covered_topics"]
+        assert delta["asked_problem_ids"] == ["valid_parentheses"]
+    finally:
+        reset_question_service()

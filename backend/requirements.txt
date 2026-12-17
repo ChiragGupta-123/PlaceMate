@@ -19,3 +19,8 @@ pydantic-settings>=2.0.0
 
 # Google Gemini SDK (used by llm_gemini adapter)
 google-genai>=1.0.0
+
+# FastAPI + ASGI server + ORM (Phase 8)
+fastapi>=0.115.0
+uvicorn>=0.30.0
+sqlalchemy>=2.0.0

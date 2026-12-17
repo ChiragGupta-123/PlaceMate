@@ -190,8 +190,10 @@ def build_interviewer_prompts(
     topics = [_clip(_one_line(t, MAX_TOPIC_CHARS), MAX_TOPIC_CHARS)
               for t in covered_topics][-MAX_COVERED_TOPICS:]
     summary = _clip(rolling_summary, MAX_SUMMARY_CHARS)
-    retrieved = [_clip(_one_line(r, MAX_RETRIEVED_CHARS), MAX_RETRIEVED_CHARS)
-                 for r in retrieved_context][:MAX_RETRIEVED_SNIPPETS]
+    retrieved = [
+        _escape_tags(_clip(_one_line(r, MAX_RETRIEVED_CHARS), MAX_RETRIEVED_CHARS))
+        for r in retrieved_context
+    ][:MAX_RETRIEVED_SNIPPETS]
 
     while True:
         user = _render_user(

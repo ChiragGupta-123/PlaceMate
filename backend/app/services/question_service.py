@@ -48,6 +48,7 @@ from typing import Any, Sequence
 
 from app.core.config import Settings, get_settings
 from app.core.enums import Difficulty, InterviewMode, InterviewPhase, QuestionType
+from app.rag.retriever import RetrieverInterface, get_retriever
 from app.services import problem_bank as _default_problem_bank
 from app.services.interviewer_prompts import (
     CandidateTurn,
@@ -161,6 +162,7 @@ class QuestionService:
         settings: Settings | None = None,
         problem_bank: Any | None = None,
         *,
+        retriever: RetrieverInterface | None = None,
         use_llm: bool | None = None,
         max_llm_calls: int = MAX_LLM_CALLS_PER_SESSION,
     ) -> None:
@@ -169,6 +171,7 @@ class QuestionService:
         self._problem_bank = (
             problem_bank if problem_bank is not None else _default_problem_bank
         )
+        self._retriever = retriever
         self._max_llm_calls = max(0, int(max_llm_calls))
         self._use_llm = (
             use_llm
@@ -203,6 +206,8 @@ class QuestionService:
             )
             return self._fallback(request, calls_used=0)
 
+        retrieved_context = self._resolve_retrieved_context(request)
+
         try:
             bundle = build_interviewer_prompts(
                 phase=request.phase,
@@ -214,7 +219,7 @@ class QuestionService:
                 history=request.history,
                 covered_topics=request.covered_topics,
                 rolling_summary=request.interview_summary,
-                retrieved_context=request.retrieved_context,
+                retrieved_context=retrieved_context,
                 allowed_problem_ids=allowed_ids,
             )
         except PromptBuildError:
@@ -302,6 +307,35 @@ class QuestionService:
         return self._fallback(request, calls_used=calls_used)
 
     # ── Internals ───────────────────────────────────────────────────
+
+    def _resolve_retrieved_context(self, request: QuestionRequest) -> list[str]:
+        if request.retrieved_context:
+            return list(request.retrieved_context)
+        retriever = (
+            self._retriever
+            if self._retriever is not None
+            else get_retriever(self._settings)
+        )
+        if retriever is None:
+            return []
+        try:
+            return list(
+                retriever.retrieve_for_interview(
+                    phase=request.phase,
+                    company=request.company,
+                    role=request.role,
+                    difficulty=request.difficulty,
+                    covered_topics=request.covered_topics,
+                    top_k=self._settings.rag_top_k,
+                )
+            )
+        except Exception as exc:
+            logger.warning(
+                "event=question_rag_failed phase=%s error=%s",
+                request.phase.value,
+                type(exc).__name__,
+            )
+            return []
 
     def _allowed_problem_ids(self, request: QuestionRequest) -> list[str]:
         if request.expected_question_type != QuestionType.CODING:

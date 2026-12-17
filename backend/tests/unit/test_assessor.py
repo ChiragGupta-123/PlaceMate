@@ -11,8 +11,15 @@ from typing import Any
 
 import pytest
 
+from app.core.config import Settings
 from app.graph.nodes.assessor import assessor_node
 from app.rubrics.sde import RUBRIC_CATEGORIES
+from app.services.assessor_service import (
+    AssessorService,
+    reset_assessor_service,
+    set_assessor_service,
+)
+from app.tools.fake_llm import FakeLLM
 
 
 def _history(*statuses: str) -> list[dict[str, Any]]:
@@ -108,3 +115,33 @@ def test_empty_history_is_safe() -> None:
 
     assert _correctness(delta) == 0.0
     assert delta["interview_phase"] == "complete"
+
+
+def test_llm_mode_uses_assessor_service_and_preserves_d2() -> None:
+    fake = FakeLLM(
+        responses=[
+            {
+                "category_ratings": {cat: 8.5 for cat in RUBRIC_CATEGORIES},
+                "strengths": ["Clear communication", "Structured approach"],
+                "weaknesses": ["Could test more corner cases"],
+                "summary": "Strong performance despite sandbox outage.",
+            }
+        ]
+    )
+    set_assessor_service(
+        AssessorService(
+            llm=fake,
+            settings=Settings(_env_file=None, question_source="llm", llm_provider="fake"),
+        )
+    )
+    try:
+        delta = assessor_node(_state(_history("not_evaluated"), llm_calls=6))
+        assert delta["interview_phase"] == "complete"
+        assert delta["llm_calls"] == 7
+        assert delta["rubric_scores"]["code_correctness"] == 0.0
+        assert delta["total_score"] == pytest.approx(85.0)
+        assert delta["final_verdict"] == "strong_hire"
+        assert "not scored (technical problem)" in delta["final_feedback"]
+        assert delta["strengths"] == ["Clear communication", "Structured approach"]
+    finally:
+        reset_assessor_service()
