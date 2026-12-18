@@ -184,6 +184,35 @@ describe("api client", () => {
       },
     );
   });
+
+  it("classifies network TypeError and AbortError cleanly into ApiError kinds", async () => {
+    const networkFetch: typeof fetch = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+
+    await assert.rejects(
+      () => checkHealth({ fetchFn: networkFetch }),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.status, 0);
+        assert.equal(err.kind, "network");
+        return true;
+      },
+    );
+
+    const abortFetch: typeof fetch = async () => {
+      throw new DOMException("Aborted", "AbortError");
+    };
+
+    await assert.rejects(
+      () => checkHealth({ fetchFn: abortFetch }),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiError);
+        assert.equal(err.kind, "timeout");
+        return true;
+      },
+    );
+  });
 });
 
 describe("SSE stream client", () => {

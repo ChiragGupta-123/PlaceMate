@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.enums import Difficulty, InterviewMode
+from app.core.security import sanitize_user_text
 
 
 class StartInterviewRequest(BaseModel):
@@ -31,10 +32,7 @@ class StartInterviewRequest(BaseModel):
     @field_validator("candidate_name", "target_company", "target_role")
     @classmethod
     def _non_blank(cls, value: str) -> str:
-        clean = value.strip()
-        if not clean:
-            raise ValueError("must not be blank")
-        return clean
+        return sanitize_user_text(value)
 
 
 class RespondRequest(BaseModel):
@@ -47,10 +45,7 @@ class RespondRequest(BaseModel):
     @field_validator("answer")
     @classmethod
     def _non_blank_answer(cls, value: str) -> str:
-        clean = value.strip()
-        if not clean:
-            raise ValueError("answer must not be blank")
-        return clean
+        return sanitize_user_text(value)
 
 
 class PublicExampleView(BaseModel):

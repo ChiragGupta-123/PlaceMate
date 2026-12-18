@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.security import sanitize_user_text, validate_code_payload
 from app.schemas.interview import ExecutionPublicSummary
 
 
@@ -20,13 +21,20 @@ class SubmitCodeRequest(BaseModel):
     language: str = Field(default="python", min_length=1, max_length=32)
     answer: str = Field(default="", max_length=4000)
 
-    @field_validator("code", "language")
+    @field_validator("code")
     @classmethod
-    def _non_blank(cls, value: str) -> str:
-        clean = value.strip()
-        if not clean:
-            raise ValueError("must not be blank")
-        return clean
+    def _valid_code(cls, value: str) -> str:
+        return validate_code_payload(value)
+
+    @field_validator("language")
+    @classmethod
+    def _valid_language(cls, value: str) -> str:
+        return sanitize_user_text(value)
+
+    @field_validator("answer")
+    @classmethod
+    def _valid_answer(cls, value: str) -> str:
+        return sanitize_user_text(value, allow_empty=True)
 
 
 class SubmitCodeResponse(BaseModel):

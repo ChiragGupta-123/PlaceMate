@@ -42,6 +42,7 @@ export type InterviewAction =
   | { type: "SET_REPORT"; payload: ReportResponse | null }
   | { type: "SET_CODE"; payload: string }
   | { type: "SET_LANGUAGE"; payload: string }
+  | { type: "RESTORE_DRAFT"; payload: { code: string; language: string } }
   | { type: "SET_LOADING"; payload: boolean }
   | { type: "SET_STREAMING"; payload: boolean }
   | { type: "SET_SUBMITTING_CODE"; payload: boolean }
@@ -293,6 +294,13 @@ export function interviewReducer(
         code: shouldSwapTemplate ? nextDefault : state.code,
       };
     }
+
+    case "RESTORE_DRAFT":
+      return {
+        ...state,
+        code: action.payload.code,
+        language: action.payload.language,
+      };
 
     case "SET_LOADING":
       return { ...state, isLoading: action.payload };

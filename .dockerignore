@@ -1,0 +1,30 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Version control & editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Runtime SQLite databases and logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Node / Next.js artifacts
+**/node_modules/
+**/.next/
+**/out/
+**/tsconfig.tsbuildinfo

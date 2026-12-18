@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+*.log
+src/lib/__tests__/

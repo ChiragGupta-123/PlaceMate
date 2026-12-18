@@ -66,6 +66,13 @@ class Settings(BaseSettings):
     checkpointer_backend: str = "sqlite"
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # ── Observability & Security (Phase 11) ─────────────────────────
+    log_level: str = "INFO"
+    log_json: bool = True
+    rate_limit_enabled: bool = True
+    rate_limit_requests_per_minute: int = 60
+    max_answer_chars: int = 10_000
+
     # ── HTTP timeouts ───────────────────────────────────────────────
     connect_timeout_s: float = 5.0
     read_timeout_s: float = 15.0
